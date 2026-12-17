@@ -60,8 +60,15 @@ What to keep checking:
   `main.rs` for new cases (`cargo test` needs `/opt/homebrew/opt/rustup/bin` on `PATH`).
 - **Methods:** only GET, POST and PUT. A new DELETE or any new Tauri command is a finding to raise.
 - **`open_external`:** only `http`, `https` and `mailto`.
-- **`cleanHtml`:** removes `script, iframe, frame, object, embed, form, style, link, meta, base`,
-  `on*` attributes and `javascript:` values. Every `v-html` must go through it.
+- **`cleanHtml`:** removes `script, iframe, frame, object, embed, form, style, link, meta, base,
+  map, area`, `on*` attributes and `javascript:` values, and drops any `href` that isn't
+  http/https/mailto/`#` (same-site paths become full Jira links first). Every `v-html` must go
+  through it. `map`/`area` since 2026-12-17: their links got past the app's `<a>` click handling.
+- **Navigation:** the `stay-in-app` plugin in `main.rs` (`app_page`) lets the window show only
+  `tauri://localhost` or the localhost dev server; anything else is blocked (tested).
+- **`jira://` answers:** carry `X-Content-Type-Options: nosniff` and a `sandbox` CSP, so a
+  Jira-hosted HTML file can't run as a page with the login. The path is parsed and its origin
+  checked (`asset_url`, tested), like `rest_url`.
 - **CSP:** `script-src 'self'`, and `connect-src` without `jira:`, so the page can't read
   `jira://` responses. Widening either is a finding.
 - **Token:** stays in Rust (0600 file); the page only gets the email; errors carry no token.

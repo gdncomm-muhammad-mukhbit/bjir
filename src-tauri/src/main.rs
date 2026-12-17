@@ -78,6 +78,22 @@ fn rest_url(path: &str) -> Result<reqwest::Url, String> {
   Ok(url)
 }
 
+// Images and icons can live anywhere on the Jira site, so only the site itself is checked.
+fn asset_url(path: &str) -> Result<reqwest::Url, String> {
+  let url = reqwest::Url::parse(&format!("{BASE}{path}")).map_err(|e| e.to_string())?;
+  if !path.starts_with('/') || url.origin().ascii_serialization() != BASE {
+    return Err(format!("blocked path: {path}"));
+  }
+  Ok(url)
+}
+
+// The window may only show the app's own pages (tauri://localhost when installed, the Vite dev
+// server in `tauri dev`). Links out go through open_external, never through navigation.
+fn app_page(url: &tauri::Url) -> bool {
+  let local = matches!(url.host_str(), Some("localhost" | "tauri.localhost"));
+  local && matches!(url.scheme(), "tauri" | "http" | "https")
+}
+
 async fn call(
   client: &reqwest::Client,
   creds: &Creds,
@@ -161,18 +177,24 @@ fn open_external(url: String, in_chrome: bool) -> Result<(), String> {
 // attachments in issue content load without a browser session.
 async fn fetch_asset(app: &AppHandle, path: &str) -> http::Response<Vec<u8>> {
   let state = app.state::<AppState>();
-  let fail = |status: u16, msg: String| {
-    http::Response::builder().status(status).body(msg.into_bytes()).unwrap()
+  // Every answer is inert: no scripts, no guessing the type, so a jira:// HTML page can't run
+  // (it could read Jira with the login).
+  let builder = |status: u16| {
+    http::Response::builder()
+      .status(status)
+      .header("X-Content-Type-Options", "nosniff")
+      .header("Content-Security-Policy", "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'")
   };
+  let fail = |status: u16, msg: String| builder(status).body(msg.into_bytes()).unwrap();
   let Ok(creds) = current_creds(&state) else {
     return fail(401, "not logged in".into());
   };
-  if !path.starts_with('/') || path.contains("..") {
+  let Ok(url) = asset_url(path) else {
     return fail(400, "bad path".into());
-  }
+  };
   let res = state
     .client
-    .get(format!("{BASE}{path}"))
+    .get(url)
     .basic_auth(&creds.email, Some(&creds.token))
     .send()
     .await;
@@ -187,7 +209,7 @@ async fn fetch_asset(app: &AppHandle, path: &str) -> http::Response<Vec<u8>> {
         .to_string();
       match res.bytes().await {
         Ok(bytes) => {
-          let mut res = http::Response::builder().status(status).header("Content-Type", ct);
+          let mut res = builder(status).header("Content-Type", ct);
           // Only good answers are kept for a day, so a failed image loads again next time.
           if (200..300).contains(&status) {
             res = res.header("Cache-Control", "max-age=86400");
@@ -212,6 +234,7 @@ fn show_main(app: &AppHandle) {
 fn main() {
   let app = tauri::Builder::default()
     .plugin(tauri_plugin_deep_link::init())
+    .plugin(tauri::plugin::Builder::<tauri::Wry>::new("stay-in-app").on_navigation(|_, url| app_page(url)).build())
     .menu(|app| {
       let sep = || PredefinedMenuItem::separator(app);
       // No "Close Window" item: ⌘W is left to the page, where it closes a tab.
@@ -293,7 +316,25 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-  use super::rest_url;
+  use super::{app_page, asset_url, rest_url};
+
+  #[test]
+  fn asset_url_stays_on_jira() {
+    assert!(asset_url("/secure/viewavatar?size=small&avatarId=1").is_ok());
+    for bad in ["evil.com/x", "@evil.com/x", ""] {
+      assert!(asset_url(bad).is_err(), "{bad}");
+    }
+  }
+
+  #[test]
+  fn app_page_only_allows_the_app() {
+    for ok in ["tauri://localhost/", "http://localhost:1420/", "http://tauri.localhost/x"] {
+      assert!(app_page(&ok.parse().unwrap()), "{ok}");
+    }
+    for bad in ["jira://localhost/secure/a.html", "https://evil.com/", "https://gdncomm.atlassian.net/", "data:text/html,x"] {
+      assert!(!app_page(&bad.parse().unwrap()), "{bad}");
+    }
+  }
 
   #[test]
   fn rest_url_stays_under_rest() {

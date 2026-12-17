@@ -10,18 +10,26 @@ Other orgs' Jira keeps opening in Chrome.
 
 ## What it does
 
-- **Tabs like Chrome**: `⌘T` new tab, `⌘W` close, `⌘⇧T` reopen closed tab, `⌘1`–`⌘8` jump to a
-  tab, `⌘9` last tab, `⌃Tab` / `⌃⇧Tab` or `⌘⇧[` / `⌘⇧]` next/previous, `⌘[` / `⌘]` back/forward,
-  `⌘R` reload, `⌘L` address bar. Middle-click a tab to close it. Tabs come back on relaunch.
-- **Links**: click an issue link to open it in the current tab, `⌘`-click or middle-click to open
-  it in a background tab. Non-issue links open in your default browser.
-- **Address bar**: type an issue key (`ulp-123`), paste any Jira link, write JQL
-  (`project = ULP AND sprint in openSprints()`), or plain text for a text search. `⌘↩` opens the
-  result in a new tab.
-- **Issue view**: status, assignee, reporter, priority, sprint, labels, fix versions, components,
-  description, attachments, subtasks, linked issues and comments. Change status, assign to me,
-  comment (Jira wiki markup), copy link, open in Chrome.
-- **Home** (new tab): your open issues.
+- **Tabs in the sidebar**: `⌘T` new tab, `⌘W` close, `⌘⇧T` reopen a closed tab, `⌘1`–`⌘8` jump
+  to a tab, `⌘9` last tab, `⌃Tab` / `⌃⇧Tab` or `⌘⇧[` / `⌘⇧]` next/previous, `⌘[` back, `⌘R`
+  reload. Drag tabs to reorder them (Backlog stays on top). Middle-click a tab to close it. Tabs
+  come back on relaunch. Opening an issue that's already open switches to its tab.
+- **Backlog**: the board's sprints and backlog, filtered by text, assignee (overlapping avatars,
+  more behind `+N`) and Completion criteria. Issues open in a drawer over the list.
+- **Search** (`⌘K`): recent issues when empty, matching issues while you type. It also takes an
+  issue key (`ulp-123`), any Jira link, JQL (`project = ULP AND sprint in openSprints()`) or plain
+  text for a full search. `⌘↩` opens the result in a new tab.
+- **Issue view**: edit the title and description (each from its own Edit button), any sidebar
+  field, status, assignee, subtask statuses and time tracking (with subtask totals). Copy link,
+  Clone, History, open in Chrome.
+- **Comments**: a rich text editor like Jira's (bold, lists, code, quotes, links); pasted
+  formatted text keeps its formatting. Reply to a comment, copy a comment's link.
+- **Create** (`⌘N`) and **Clone**: Jira's create fields with the same editors. A clone copies the
+  original's fields and description, is titled "… - Part N", and is linked as "clones".
+- **History**: an issue's changelog in its own drawer (nested over the backlog's drawer).
+- **Links**: click an issue link to open it (in the drawer on the backlog), `⌘`-click or
+  middle-click to open it in a background tab. Other links open in your default browser.
+- Light and dark mode (follows macOS until you pick one in the toolbar).
 - A tab you come back to after more than a minute refreshes itself quietly.
 - Closing the window only hides it, so links open instantly. `⌘Q` quits.
 
@@ -56,11 +64,14 @@ Other orgs' Jira keeps opening in Chrome.
 ```
 src-tauri/src/main.rs   Rust core: login, Jira API calls, jira:// image proxy, menu, deep link
 src/                    Vue UI
-  App.vue               Tab bar, address bar, shortcuts, link routing, deep links
+  App.vue               Sidebar and tabs, toolbar, shortcuts, link routing, drawers
   tabs.js               Tab state (saved to localStorage)
-  jira.js               Jira API calls and helpers
-  links.js              Issue link parsing, address bar parsing (tested)
-  components/           IssueView, SearchView, LoginView
+  jira.js               Jira API calls and shared helpers
+  fields.js             Pure helpers: fields, dates, filters, clone, history (tested)
+  adf.js                Rich text <-> Jira's document format (tested)
+  links.js              Issue link and search input parsing (tested)
+  components/           BacklogView, IssueView, SearchView, SearchBar, RichEditor,
+                        CreateIssueModal, HistoryView, FieldEditor and smaller parts
 finicky/finicky.js      Finicky rule
 chrome/                 Chrome extension
 ```
@@ -86,8 +97,12 @@ Dev mode with hot reload: `npx tauri dev`. Deep links only work in the installed
 
 ## Known limits
 
-- Descriptions are read-only. Comments are plain Jira wiki markup, without mentions.
-- No boards, issue creation or field editing yet.
+- Built for gdncomm's Jira: the site, the ULP board (448) and some custom field IDs are written
+  into the code.
+- Descriptions with images, panels, colors or other rich content can't be edited in bjir (the
+  Edit button says so). No @-mentions while typing, except the one a reply starts with.
+- No reactions on comments: Jira doesn't accept them with an API token.
+- No attachment uploads.
 - Transitions that need extra fields on a screen fail with Jira's error. Use "Open in browser".
 - No live updates. Use `⌘R`, or come back to a tab after a minute.
 - Links typed into Chrome's address bar aren't caught, only clicked ones.

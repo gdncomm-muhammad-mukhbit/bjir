@@ -299,8 +299,9 @@ export function cleanHtml(html) {
   t.innerHTML = html
   // Jira sanitizes this server-side and the CSP blocks inline scripts; this is a backstop,
   // since a script here could call Jira with the user's token. style/link would restyle the
-  // whole app, meta/base could send the window to another page.
-  t.content.querySelectorAll('script, iframe, frame, object, embed, form, style, link, meta, base')
+  // whole app, meta/base could send the window to another page, and an image map's links get past
+  // the app's link handling (it only catches <a>).
+  t.content.querySelectorAll('script, iframe, frame, object, embed, form, style, link, meta, base, map, area')
     .forEach((el) => el.remove())
   t.content.querySelectorAll('*').forEach((el) => {
     for (const { name, value } of [...el.attributes]) {
@@ -310,9 +311,11 @@ export function cleanHtml(html) {
   t.content.querySelectorAll('img[src]').forEach((img) => {
     img.setAttribute('src', assetUrl(img.getAttribute('src')))
   })
-  t.content.querySelectorAll('a[href]').forEach((a) => {
-    const h = a.getAttribute('href')
+  // Links keep only web, mail and in-page addresses; anything else (jira:, data:…) loses its href.
+  t.content.querySelectorAll('[href]').forEach((a) => {
+    const h = a.getAttribute('href').trim()
     if (h.startsWith('/') && !h.startsWith('//')) a.setAttribute('href', BASE + h)
+    else if (!/^(https?:|mailto:|#)/i.test(h)) a.removeAttribute('href')
   })
   return t.innerHTML
 }
