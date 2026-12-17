@@ -1,0 +1,793 @@
+:root {
+  --bg: #fff;
+  --bg-2: #f4f5f7;
+  --bg-3: #e9ebef;
+  --fg: #172b4d;
+  --muted: #626f86;
+  --line: #dfe1e6;
+  --accent: #1868db;
+  --error: #c9372c;
+  --on-accent: #fff;
+  --done: #22a06b;
+  /* Status lozenges and point sums: gray (to do), blue (in progress), green (done). */
+  --lz-gray-bg: #dfe1e6;
+  --lz-gray-fg: #44546f;
+  --lz-blue-bg: #cce0ff;
+  --lz-blue-fg: #0055cc;
+  --lz-green-bg: #baf3db;
+  --lz-green-fg: #216e4e;
+  color-scheme: light;
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+/* Set by App.vue: follows macOS until the toolbar switch picks one. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #1d2125;
+  --bg-2: #161a1d;
+  --bg-3: #2c333a;
+  --fg: #c7d1db;
+  --muted: #8c9bab;
+  --line: #38414a;
+  --accent: #579dff;
+  --error: #f87168;
+  --on-accent: #1d2125;
+  --done: #2abb7f;
+  --lz-gray-bg: #38414a;
+  --lz-gray-fg: #b6c2cf;
+  --lz-blue-bg: #09326c;
+  --lz-blue-fg: #85b8ff;
+  --lz-green-bg: #164b35;
+  --lz-green-fg: #7ee2b8;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.glyph { display: block; flex: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.3s; }
+/* Hover changes fade in. :where keeps this at zero specificity, so a rule with its own
+   transition (tabs sliding, avatar zoom) still wins. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(a, button, .tab, .menu-check, dd.editable) {
+    transition: color 0.15s, background-color 0.15s, border-color 0.15s, box-shadow 0.15s, opacity 0.15s,
+      filter 0.15s;
+  }
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--bg-3);
+  border: 0;
+  border-radius: 4px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { filter: brightness(0.95); }
+:root[data-theme='dark'] button:hover:not(:disabled) { filter: brightness(1.2); }
+button.primary { background: var(--accent); color: var(--on-accent); }
+/* One look for text fields; the address bar and the "Go to issue" box keep their own shapes. */
+.login input, .title-edit input, .backlog-search, .rte-link-form input, .editor input, .field-pair input,
+.create-field input {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  outline: none;
+}
+.login input:focus, .title-edit input:focus, .backlog-search:focus, .rte-link-form input:focus, .editor input:focus,
+.field-pair input:focus, .create-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+button:disabled { opacity: 0.5; cursor: default; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.error { color: var(--error); padding: 12px 0; }
+.empty { color: var(--muted); padding: 24px 0; }
+
+/* Shell */
+.shell { display: flex; height: 100vh; }
+/* Vertical tabs, like Chrome's: window buttons and app name on top, then the tab list. */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  position: relative;
+  width: var(--tabs-w, 240px);
+  background: var(--bg-2);
+  border-right: 1px solid var(--line);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.side-head { height: 38px; } /* window buttons */
+/* Name and subtitle sit below the window buttons: two lines don't fit beside them. */
+.brand { padding: 0 16px 10px; }
+.app-name { font-weight: 800; font-size: 26px; line-height: 1.1; letter-spacing: -0.5px; }
+.app-sub { font-size: 12px; color: var(--muted); }
+.side-actions { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 8px; }
+.tab-list { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 4px 0 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: default;
+}
+.tab:hover { background: var(--bg-3); }
+.tab.active { background: var(--bg); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+/* Tabs slide to their new place when one is dragged past them or closed. */
+.tab-move { transition: transform 0.15s ease; }
+.tab.dragging { position: relative; z-index: 1; box-shadow: 0 2px 8px rgb(0 0 0 / 0.18); }
+body.dragging-tab .tab { cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) { .tab-move { transition: none; } }
+.tab .icon { flex: none; color: var(--muted); }
+.tab-title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tab-close { background: none; padding: 3px; visibility: hidden; }
+.tab:hover .tab-close, .tab.active .tab-close { visibility: visible; }
+.tab-close:hover { background: color-mix(in srgb, var(--fg) 12%, transparent); }
+.tab-new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  background: none;
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: left;
+}
+.tab-new .icon { color: var(--muted); }
+/* Jira's blue Create button, sized like the tab actions under it. */
+.create-btn { display: flex; align-items: center; justify-content: center; gap: 6px; height: 32px; margin-bottom: 6px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+.tab-new:hover { background: var(--bg-3); }
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.toolbar {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  position: relative;
+  height: 46px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+.toolbar > button { background: none; padding: 5px 8px; }
+/* Search bar (SearchBar.vue), with its suggestions under it: a quarter of the toolbar next to the
+   theme switch, widening to the whole free space while it has focus. */
+.toolbar-space { flex: 1 1 0; align-self: stretch; }
+/* The box always has its full width; when narrow it's slid right (a transform, which the GPU
+   moves without new layout) and cut off by .search-clip, whose rounded right end stands in for the
+   box's. The slide is the full width less a quarter of the toolbar (at least 180px left showing):
+   the toolbar is the box plus 124px. ponytail: 44px is the theme button and the padding at its
+   right, 80px the back and reload buttons at the left; change them with the buttons. */
+.search-bar { position: absolute; left: 80px; right: 44px; pointer-events: none; }
+.search-bar.focused { z-index: 31; }
+.search-clip { position: relative; overflow: hidden; border-radius: 16px; }
+/* The box's right end, focus border included: the input's own is slid out of sight while narrow
+   and during the slide. */
+.search-clip::after {
+  content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 16px; pointer-events: none;
+  border: 1px solid transparent; border-left: 0; border-radius: 0 16px 16px 0; background: var(--bg-2);
+}
+.search-bar.focused .search-clip::after { border-color: var(--accent); background: var(--bg); }
+.search-clear {
+  position: absolute; top: 50%; right: 8px; z-index: 1; transform: translateY(-50%);
+  display: flex; padding: 3px; border-radius: 50%; background: none; color: var(--muted); pointer-events: auto;
+}
+.search-clear:hover { color: var(--fg); background: var(--bg-3); }
+.search-bar input, .search-bar .qs-list { pointer-events: auto; }
+.search-dim { position: fixed; inset: 0; z-index: 30; }
+.search-bar input {
+  transform: translateX(min(calc(75% - 31px), calc(100% - 180px)));
+  transition: transform 0.35s cubic-bezier(0.2, 0, 0, 1);
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  padding: 5px 18px 5px 12px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: var(--bg-2);
+  outline: none;
+}
+.search-bar input:focus { border-color: var(--accent); background: var(--bg); }
+.search-bar.focused input { transform: none; padding-right: 36px; }
+@media (prefers-reduced-motion: reduce) { .search-bar input { transition: none; } }
+/* A set width, so the list doesn't grow along with the box as it widens. */
+.qs-list { left: auto; right: 0; width: min(680px, calc(100vw - 32px)); }
+.qs-head { padding: 6px 12px 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+.menu-list .qs-row { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.qs-row .summary { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.menu-list button.on { background: var(--bg-2); }
+.qs-all { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.search-jql { margin: 4px 0 8px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); overflow-wrap: anywhere; }
+.page { flex: 1; position: relative; }
+.page-scroll { position: absolute; inset: 0; overflow: auto; container-type: inline-size; }
+/* Issue drawer over the backlog: leaves 120px of the (dimmed) backlog showing on the left;
+   clicking the dimmed part closes it. */
+.drawer-backdrop { position: absolute; inset: 0; }
+/* One dim for everything that sits over the page: drawers, dialogs, the focused search bar. */
+.drawer-backdrop, .modal-backdrop, .search-dim { background: rgb(0 0 0 / 0.4); }
+.fade-enter-active, .fade-leave-active { transition: opacity 0.2s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+.drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(1280px, calc(100% - 120px));
+  overflow: auto;
+  container-type: inline-size;
+  background: var(--bg);
+  border-left: 1px solid var(--line);
+  box-shadow: -8px 0 24px rgb(0 0 0 / 0.12);
+}
+/* Floats over the top-right corner (no height), so the issue starts at the top. */
+.drawer-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: flex-start; justify-content: flex-end; gap: 4px; height: 0; padding: 8px 12px 0; }
+.drawer-bar button { background: var(--bg); padding: 5px 8px; }
+/* History: a narrower drawer, over the issue tab or over the backlog's issue drawer. */
+.history-drawer { width: min(720px, calc(100% - 160px)); }
+.history { padding: 16px 24px 48px; }
+.history h2 { font-size: 20px; margin: 4px 0 16px; }
+.history-entry { padding: 12px 0; border-top: 1px solid var(--line); }
+.history-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 4px 0 0 28px; font-size: 13px; }
+.history-field { font-weight: 600; }
+/* Long values (descriptions) keep their lines but stop after four. */
+.history-val { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.drawer-enter-active, .drawer-leave-active { transition: transform 0.2s ease; }
+.drawer-enter-from, .drawer-leave-to { transform: translateX(100%); }
+@media (prefers-reduced-motion: reduce) {
+  .drawer-enter-active, .drawer-leave-active, .fade-enter-active, .fade-leave-active { transition: none; }
+}
+
+/* Shared bits */
+/* Name label that fades in on hover: below the element, or to its left with .tip-left (avatars
+   at the end of a row, where a label below would be cut off by the backlog's sections). */
+.tip { position: relative; display: inline-flex; }
+.tip::after {
+  content: attr(data-tip); position: absolute; top: calc(100% + 8px); left: 50%; z-index: 10;
+  padding: 4px 8px; border-radius: 4px; background: var(--fg); color: var(--bg);
+  font-size: 12px; font-weight: 400; line-height: 1.4; white-space: nowrap; pointer-events: none;
+  opacity: 0; transform: translate(-50%, -4px); transition: opacity 0.15s, transform 0.15s;
+}
+.tip:hover::after { opacity: 1; transform: translate(-50%, 0); }
+.tip-left::after { top: 50%; left: auto; right: calc(100% + 8px); transform: translate(4px, -50%); }
+.tip-left:hover::after { transform: translate(0, -50%); }
+@media (prefers-reduced-motion: reduce) { .tip::after { transition: none; } }
+.icon { width: 16px; height: 16px; vertical-align: middle; }
+.key { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.lozenge {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--lz-gray-bg);
+  color: var(--lz-gray-fg);
+}
+/* Status button and transition menu, styled after Jira's. Status names keep their own case. */
+.status-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  text-transform: none;
+}
+/* In lists: the plain lozenge's size, with the arrow. */
+.status-btn.compact { gap: 2px; padding: 0 3px 0 6px; border-radius: 3px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.menu-list.right { left: auto; right: 0; }
+.lozenge.plain {
+  text-transform: none;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 4px;
+}
+/* One grid for all rows (subgrid), so the arrows and lozenges line up in columns. */
+.menu-list.transitions {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  min-width: 300px;
+  padding: 6px 0;
+  border-radius: 8px;
+}
+.menu-list.transitions li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.menu-list.transitions li.muted { display: block; }
+.menu-list.transitions button {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: 12px;
+  padding: 10px 16px;
+}
+.menu-list.transitions .lozenge { justify-self: start; }
+.menu-list.transitions button:hover { background: var(--bg-2); box-shadow: inset 2px 0 0 var(--accent); }
+.lz-yellow { background: var(--lz-blue-bg); color: var(--lz-blue-fg); }
+.lz-green { background: var(--lz-green-bg); color: var(--lz-green-fg); }
+.person { display: inline-flex; align-items: center; gap: 6px; }
+.person img, .comment-head img { width: 20px; height: 20px; border-radius: 50%; }
+.chip {
+  display: inline-block;
+  margin: 0 4px 4px 0;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: var(--bg-3);
+  font-size: 12px;
+}
+
+/* Search */
+.search { padding: 8px 16px 24px; }
+.rows { display: flex; flex-direction: column; }
+.row {
+  display: grid;
+  grid-template-columns: 16px 100px 1fr auto 170px 110px;
+  gap: 12px;
+  align-items: center;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+}
+.row:hover { background: var(--bg-2); text-decoration: none; }
+.row .summary { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.row .person { overflow: hidden; white-space: nowrap; }
+.row.compact { grid-template-columns: auto auto 1fr auto; }
+/* Subtasks share one grid, so avatars and statuses line up in columns. */
+.subtasks { display: grid; grid-template-columns: auto auto 1fr auto auto; column-gap: 12px; }
+.row.subtask { grid-column: 1 / -1; grid-template-columns: subgrid; }
+.row-error { grid-column: 1 / -1; color: var(--error); font-size: 13px; }
+.link-label { white-space: nowrap; }
+.more { margin: 12px 0; }
+
+/* Issue */
+.issue { padding: 16px 24px 48px; }
+.crumbs { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.crumb { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-weight: 500; }
+.crumb:hover { color: var(--fg); }
+.issue h1 { font-size: 22px; font-weight: 600; line-height: 28px; margin: 8px 0 12px; }
+/* The pencil is as tall as one title line, so it lines up with the first line. */
+.title-row { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 12px; }
+.title-row h1 { margin: 0; }
+.title-row .edit-btn { height: 28px; flex-shrink: 0; opacity: 0; }
+.title-row:hover .edit-btn, .title-row .edit-btn:focus-visible { opacity: 1; }
+.title-edit { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; }
+.title-edit input { flex: 1; font-size: 20px; font-weight: 600; }
+.section-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.section-head h3 { margin: 0; }
+.desc-error { padding: 0; margin: 0 0 8px; }
+.desc-editor .rte-area { min-height: 160px; max-height: 70vh; }
+.actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.notice { color: var(--muted); font-size: 13px; }
+.menu { position: relative; }
+.menu-list {
+  position: absolute;
+  z-index: 10;
+  top: 100%;
+  left: 0;
+  min-width: 220px;
+  margin: 4px 0 0;
+  padding: 4px 0;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+}
+.menu-list li.muted { padding: 6px 12px; }
+.menu-list button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border-radius: 0;
+  padding: 6px 12px;
+}
+.menu-list button:hover { background: var(--bg-2); }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 32px var(--side-w, 320px); align-items: start; }
+/* Resize handles (src/resize.js): a thin line shows on hover and while dragging. */
+.resizer { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; z-index: 20; cursor: col-resize; }
+.col-resizer { position: relative; align-self: stretch; cursor: col-resize; }
+.resizer::after, .col-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.resizer:hover::after, .col-resizer:hover::after { opacity: 1; }
+body.resizing { cursor: col-resize; user-select: none; -webkit-user-select: none; }
+@container (max-width: 860px) { .cols { grid-template-columns: 1fr; } .col-resizer { display: none; } }
+section { margin-bottom: 24px; }
+h3 { font-size: 14px; margin: 0 0 8px; }
+.create-form dl, aside dl { display: grid; grid-template-columns: 180px 1fr; gap: 12px 12px; margin: 0; font-size: 13px; }
+/* Issue sidebar: a card next to the title, so the title stays in the left column. */
+.side-card {
+  min-width: 0;
+  padding: 16px 18px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 6px 20px rgb(0 0 0 / 0.08);
+  /* Stays in view while the description scrolls; scrolls itself when taller than the window. */
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 110px);
+  overflow-y: auto;
+}
+.drawer .side-card { margin-top: 24px; top: 44px; max-height: calc(100vh - 130px); } /* below the drawer buttons */
+.fold-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+.side-card .fold-head h3 { margin: 0; }
+aside .fold-body + .fold-head { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+/* Same height animation as the backlog sprints (the .expand classes). */
+.fold-body { display: grid; grid-template-rows: 1fr; }
+.fold-body > dl { min-height: 0; overflow: hidden; }
+/* Gap under the header, inside the clipped list so it folds away with it. */
+.fold-head + .fold-body > dl > :nth-child(-n + 2) { margin-top: 12px; }
+.side-card h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 12px; }
+:is(aside, .create-form) dt { color: var(--muted); }
+:is(aside, .create-form) dd { margin: 0; }
+.attachments { display: flex; flex-wrap: wrap; gap: 8px; }
+.att {
+  display: flex;
+  flex-direction: column;
+  width: 140px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  color: inherit;
+  font-size: 12px;
+}
+.att img { width: 100%; height: 90px; object-fit: cover; background: var(--bg-2); }
+.att-ext {
+  height: 90px;
+  display: grid;
+  place-items: center;
+  background: var(--bg-2);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.att-name { padding: 4px 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.composer { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 16px; }
+.comment { padding: 10px 0; border-top: 1px solid var(--line); }
+.comment .reply { margin: 10px 0 0 32px; }
+.composer.reply { margin: 10px 0 4px 32px; }
+.composer .error { padding: 0; }
+.comment-actions { display: flex; gap: 2px; margin: 4px 0 0 -6px; }
+.comment-actions button, .edit-btn { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; background: none; color: var(--muted); font-size: 12px; }
+.comment-actions button:hover, .edit-btn:hover:not(:disabled) { color: var(--fg); background: var(--bg-2); }
+/* Rich text box (RichEditor.vue): the text field look, a toolbar on top, the content styled
+   like comments (.rich). */
+.rte { width: 100%; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.rte:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.rte-tools { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px; border-bottom: 1px solid var(--line); }
+.rte-tools button { display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; background: none; color: var(--muted); font-size: 14px; }
+.rte-tools button:hover { color: var(--fg); background: var(--bg-2); }
+.rte-tools button.on { color: var(--accent); background: var(--bg-2); }
+.rte-bold { font-weight: 700; }
+.rte-italic { font-style: italic; font-family: Georgia, serif; }
+.rte-underline { text-decoration: underline; }
+.rte-strike { text-decoration: line-through; }
+.rte-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
+.rte-link-form { position: absolute; top: calc(100% + 4px); left: 4px; z-index: 5; }
+.rte-link-form input { width: 320px; }
+.rte-area { min-height: 72px; max-height: 50vh; overflow-y: auto; padding: 8px 10px; outline: none; cursor: text; }
+.rte-area > :first-child { margin-top: 0; }
+.rte-area.empty::before { content: attr(data-placeholder); position: absolute; color: var(--muted); pointer-events: none; }
+.rte-area .mention, .rich .user-hover { padding: 0 3px; border-radius: 4px; background: var(--bg-3); }
+.comment-head { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+
+/* Jira's rendered HTML */
+.rich { overflow-wrap: anywhere; }
+.rich img { max-width: 100%; height: auto; }
+/* A table wider than the column scrolls sideways instead of squeezing its cells, which only
+   break between words (the "anywhere" breaking above would squeeze them to a letter wide). */
+.rich table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 8px 0; }
+.rich th, .rich td { border: 1px solid var(--line); padding: 4px 8px; vertical-align: top; overflow-wrap: normal; }
+.rich th { background: var(--bg-2); }
+.rich pre, .rich code { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.rich pre { background: var(--bg-2); padding: 8px 12px; border-radius: 4px; overflow: auto; }
+.rich .code.panel, .rich .panel { border: 1px solid var(--line); border-radius: 4px; margin: 8px 0; }
+.rich .panelContent { padding: 0; }
+.rich blockquote { border-left: 3px solid var(--line); margin: 8px 0; padding-left: 12px; color: var(--muted); }
+.rich .jira-issue-macro img { width: 16px; vertical-align: middle; }
+.rich .aui-lozenge {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--bg-3);
+}
+.rich .aui-lozenge-success { background: var(--lz-green-bg); color: var(--lz-green-fg); }
+
+/* Login */
+.login { display: grid; place-items: center; height: 100vh; }
+.login form { display: flex; flex-direction: column; gap: 12px; width: 340px; }
+.login h1 { margin: 0; }
+.login label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.login button { padding: 8px; }
+.login p { margin: 0; }
+
+/* Backlog */
+.backlog { padding: 12px 16px 32px; }
+.backlog-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+/* Overlapping avatars, as on Jira's backlog. Hover lifts one to the front, zooms it and shows
+   the name below. */
+.people-filter { display: flex; align-items: center; padding-left: 6px; }
+.person-toggle, .person-more { position: relative; margin-left: -6px; padding: 0; background: none; border-radius: 50%; }
+.person-toggle img, .person-more {
+  display: block; width: 30px; height: 30px; border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--bg); transition: transform 0.15s, box-shadow 0.15s;
+}
+.person-toggle.on img, .person-more.on { box-shadow: 0 0 0 2px var(--accent); }
+.person-toggle:hover, .person-more:hover { z-index: 2; }
+.person-toggle:hover img, .person-more:hover { transform: scale(1.15); }
+.person-more { display: grid; place-items: center; background: var(--bg-3); color: var(--fg); font-size: 12px; font-weight: 600; }
+.menu-list .menu-check .avatar { width: 20px; height: 20px; }
+.clear-filter { font-size: 13px; }
+.filter-btn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.filter-btn.on { box-shadow: inset 0 0 0 1px var(--accent); }
+.filter-count { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 11px; line-height: 18px; text-align: center; }
+.menu-check { display: flex; align-items: center; gap: 8px; padding: 6px 12px; cursor: pointer; }
+.menu-check:hover { background: var(--bg-2); }
+.menu-check input, .tt-subs input { margin: 0; accent-color: var(--accent); }
+.backlog-search { width: 240px; }
+.sprint { margin-bottom: 8px; border-radius: 6px; background: var(--bg-2); }
+.sprint-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sprint-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+}
+/* Height animates through the grid row (0fr ↔ 1fr), so no JS has to measure the list. */
+.sprint-inner { min-height: 0; overflow: hidden; }
+.expand-enter-active, .expand-leave-active { transition: grid-template-rows 0.2s ease, opacity 0.2s ease; }
+.expand-enter-from, .expand-leave-to { grid-template-rows: 0fr; opacity: 0; }
+.chev {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  transition: transform 0.2s ease;
+}
+.chev.open { transform: rotate(90deg); }
+.sums { margin-left: auto; display: flex; gap: 4px; }
+.sum { min-width: 28px; padding: 0 5px; border-radius: 3px; font-size: 12px; text-align: center; }
+.sum-new { background: var(--bg-3); }
+.sum-progress { background: var(--lz-blue-bg); color: var(--lz-blue-fg); }
+.sum-done { background: var(--lz-green-bg); color: var(--lz-green-fg); }
+.brow {
+  display: grid;
+  grid-template-columns: 16px 16px 90px minmax(0, 1fr) 190px 130px 14px 32px 16px 24px;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  color: inherit;
+}
+.brow:first-child { border-top: 0; }
+.brow:hover { background: var(--bg-2); text-decoration: none; }
+.brow.flagged { background: color-mix(in srgb, var(--error) 10%, var(--bg)); }
+.brow .summary { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.brow .lozenge { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* Subtasks, opened under their parent or matched by the assignee filter: nudged right. */
+.brow.sub, .brow.nested { padding-left: 32px; }
+.brow.sub { font-size: 13px; }
+.brow-meta {
+  grid-column: 3 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.brow-meta .chip { margin: 0; }
+.epic {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-size: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.epic-dot { flex: none; width: 10px; height: 10px; border-radius: 2px; background: var(--muted); }
+.flag { color: var(--error); }
+.points {
+  justify-self: end;
+  min-width: 24px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--bg-3);
+  font-size: 12px;
+  text-align: center;
+}
+.points:empty { background: none; }
+.avatar { width: 24px; height: 24px; border-radius: 50%; }
+.avatar.none { background: var(--bg-3); }
+.keybox { padding: 0 2px; }
+.keybox input {
+  width: 100%;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--bg);
+  outline: none;
+  text-transform: uppercase;
+}
+.keybox input::placeholder { text-transform: none; }
+
+/* Inline field editing */
+:is(aside, .create-form) dd.editable { cursor: pointer; border-radius: 4px; margin: -2px -4px; padding: 2px 4px; }
+:is(aside, .create-form) dd.editable:hover { background: var(--bg-2); }
+.editor { display: flex; flex-direction: column; gap: 6px; }
+.editor input { width: 100%; padding: 4px 8px; }
+.editor-btns { display: flex; gap: 6px; }
+.picked { display: flex; flex-wrap: wrap; gap: 4px; }
+.picked button { display: inline-flex; vertical-align: middle; background: none; padding: 0 0 0 4px; }
+.pick-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.pick-list li.muted { padding: 4px 8px; }
+.pick-list button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border-radius: 0;
+  padding: 4px 8px;
+}
+.pick-list button:hover, .pick-list button.on { background: var(--bg-2); }
+.pick-list img { width: 16px; height: 16px; border-radius: 50%; }
+.pick-list .check { margin-left: auto; color: var(--accent); }
+
+/* Loading rows: hidden for the first 200 ms so fast loads don't flash, then a soft pulse. */
+.skel-row, .skel-page { opacity: 0; animation: skel-show 0s 0.2s forwards; }
+.skel { display: block; width: 65%; height: 10px; border-radius: 4px; background: var(--bg-3); animation: skel-pulse 1s 0.2s ease-in-out infinite alternate; }
+.skel.round { width: 24px; height: 24px; border-radius: 50%; }
+.skel.square { width: 16px; height: 16px; }
+.skel.pill { width: 72px; height: 20px; }
+.skel-title { width: 60%; height: 22px; margin: 12px 0 16px; }
+.skel-btn { width: 96px; height: 28px; border-radius: 6px; }
+.skel-line { height: 12px; margin-bottom: 12px; }
+.skel-h3 { width: 110px; margin-bottom: 16px; }
+@keyframes skel-show { to { opacity: 1; } }
+@keyframes skel-pulse { to { opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) {
+  .expand-enter-active, .expand-leave-active, .chev { transition: none; }
+  .skel { animation: none; }
+}
+
+/* Copy-link icon after the issue key: appears when the crumbs are hovered, tooltip below. */
+.copy-link {
+  padding: 2px;
+  background: none;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, background-color 0.15s;
+}
+.crumbs:hover .copy-link, .copy-link:focus-visible { opacity: 1; }
+.copy-link:hover { color: var(--fg); background: var(--bg-3); }
+
+.new-tab { padding: 48px 24px; text-align: center; }
+
+/* Dialogs (time tracking) */
+.modal-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; }
+.modal {
+  width: 420px;
+  padding: 22px 24px 20px;
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+}
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.modal-head h2 { margin: 0; font-size: 20px; }
+.modal-x { background: none; padding: 4px; }
+.modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.modal-foot .primary { padding: 6px 14px; }
+.modal-foot .ghost { background: none; }
+.tt-bar { height: 6px; border-radius: 3px; background: var(--bg-3); overflow: hidden; }
+.tt-bar span { display: block; height: 100%; background: var(--accent); transition: width 0.15s; }
+.tt-bar.done span { background: var(--done); }
+.tt-legend { display: flex; justify-content: space-between; margin-top: 4px; font-size: 13px; color: var(--muted); }
+.field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.field-pair label, .tt-started, .create-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.field-pair input, .create-field input { font-weight: 400; padding: 8px 10px; }
+.field-pair input.bad { border-color: var(--error); box-shadow: 0 0 0 1px var(--error); }
+.tt-help { margin-top: 16px; font-size: 13px; }
+.tt-help ul { margin: 6px 0 0; padding-left: 20px; }
+.tt-mini { padding-top: 6px; }
+.tt-mini .tt-legend { font-size: 12px; margin-top: 3px; }
+.tt-subs { display: flex; align-items: center; gap: 6px; width: fit-content; margin-top: 6px; cursor: pointer; }
+.tt-started { margin-top: 16px; }
+/* Create dialog (CreateIssueModal.vue): the time tracking form's fields, then sidebar-style rows. */
+.modal.create-form { width: 600px; max-height: 85vh; overflow-y: auto; }
+.create-field { margin-top: 14px; }
+.create-form .rte-area { min-height: 110px; max-height: 40vh; }
+.create-field .rte { font-size: 14px; font-weight: 400; color: var(--fg); }
+.create-field .muted { font-weight: 400; }
+.create-form dl { grid-template-columns: 160px 1fr; }
+.create-field + dl { margin-top: 18px; }
+
+/* Date and time picker (DateTimePicker.vue): a field that opens a calendar with hour and
+   minute lists, placed by the component (fixed, on <body>, above dialogs). */
+.dt-field {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg); color: var(--fg); font: inherit; font-weight: 400; text-align: left;
+}
+.dt-field.empty { color: var(--muted); }
+.editor .dt-field { padding: 4px 8px; }
+.dt-field:focus-visible, .dt-field.open { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: none; }
+.dt-pop {
+  position: fixed; z-index: 200; display: flex; gap: 8px;
+  padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15); color: var(--fg); font-weight: 400;
+}
+.dt-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.dt-head button { padding: 4px; background: none; }
+.dt-grid { display: grid; grid-template-columns: repeat(7, 32px); gap: 2px; }
+.dt-wd { padding: 4px 0; font-size: 11px; font-weight: 600; text-align: center; color: var(--muted); }
+.dt-day, .dt-col button { padding: 0; border-radius: 6px; background: none; color: var(--fg); font-size: 13px; }
+.dt-day { height: 32px; }
+.dt-day:hover, .dt-col button:hover { background: var(--bg-2); }
+.dt-day.out { color: var(--muted); }
+.dt-day.today { color: var(--accent); font-weight: 700; }
+.dt-day.on, .dt-col button.on { background: var(--accent); color: var(--on-accent); }
+.dt-col {
+  position: relative; display: flex; flex-direction: column; gap: 2px; width: 44px; height: 262px;
+  padding-left: 8px; border-left: 1px solid var(--line); overflow-y: auto;
+}
+.dt-col button { flex: none; height: 28px; font-variant-numeric: tabular-nums; }
+.req { color: var(--error); }

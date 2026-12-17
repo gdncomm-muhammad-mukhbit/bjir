@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "bjir links",
+  "version": "1.0.0",
+  "description": "Opens gdncomm Jira issue links in the bjir app. Hold Option to open in Chrome.",
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "exclude_matches": [
+        "https://gdncomm.atlassian.net/browse/*",
+        "https://gdncomm.atlassian.net/jira/*"
+      ],
+      "js": ["content.js"],
+      "all_frames": true,
+      "run_at": "document_start"
+    }
+  ]
+}
