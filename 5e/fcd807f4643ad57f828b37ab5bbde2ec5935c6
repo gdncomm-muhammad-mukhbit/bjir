@@ -1,0 +1,109 @@
+.gitignore
+  s_ee6c502bd7390c::t_ed1bd5a3e99c8b 1-6
+.claude/skills/daily-review/references/known-state.md
+  s_ee6c502bd7390c::t_c8cb52a56904bc 1-123
+.claude/skills/daily-review/scripts/review.sh
+  s_ee6c502bd7390c::t_9e33f09bd2a7b5 1-51
+README.md
+  s_ee6c502bd7390c::t_9eca4139f62e5f 1-94
+chrome/content.js
+  s_ee6c502bd7390c::t_7d1155c53a88c1 1-19
+chrome/manifest.json
+  s_ee6c502bd7390c::t_4d8c8214452c39 1-18
+finicky/finicky.js
+  s_ee6c502bd7390c::t_e9dfbad16a26fe 1-21
+index.html
+  s_ee6c502bd7390c::t_3d78ddcdef0202 1-12
+install.sh
+  s_ee6c502bd7390c::t_d0523d41dfd57a 1-28
+package-lock.json
+  s_ee6c502bd7390c::t_0058dec13b73dd 1-1295
+package.json
+  s_ee6c502bd7390c::t_51f383f2f60758 1-22
+src-tauri/Cargo.lock
+  s_ee6c502bd7390c::t_9c3802818f4961 1-4901
+src-tauri/Cargo.toml
+  s_ee6c502bd7390c::t_045be046837e40 1-20
+src-tauri/capabilities/default.json
+  s_ee6c502bd7390c::t_6293783a67fe27 1-6
+src-tauri/tauri.conf.json
+  s_ee6c502bd7390c::t_75ff4a3ad2f3d4 1-39
+src/App.vue
+  s_ee6c502bd7390c::t_78f5354fbbabe5 1-352
+src/adf.js
+  s_ee6c502bd7390c::t_d7fc0decd46cb5 1-237
+src/adf.test.js
+  s_ee6c502bd7390c::t_ea925dd22f2196 1-125
+src/components/BacklogView.vue
+  s_ee6c502bd7390c::t_44aa524dbcd46a 1-303
+src/components/CreateIssueModal.vue
+  s_ee6c502bd7390c::t_68404175636a85 1-234
+src/components/DateTimePicker.vue
+  s_ee6c502bd7390c::t_59239b92ea57e0 1-114
+src/components/Drawer.vue
+  s_ee6c502bd7390c::t_9da0efdf8ed5a4 1-24
+src/components/FieldEditor.vue
+  s_ee6c502bd7390c::t_4a7e2471135255 1-179
+src/components/HistoryView.vue
+  s_ee6c502bd7390c::t_f67f6c0fb7fcbb 1-42
+src/components/Icon.vue
+  s_ee6c502bd7390c::t_5e452496159ea0 1-32
+src/components/IssueView.vue
+  s_ee6c502bd7390c::t_50ad8be385d219 1-474
+src/components/LoginView.vue
+  s_ee6c502bd7390c::t_2c5de60e315f94 1-45
+src/components/Modal.vue
+  s_ee6c502bd7390c::t_0688414b956e94 1-24
+src/components/RichEditor.vue
+  s_ee6c502bd7390c::t_a550eae297e911 1-160
+src/components/SearchBar.vue
+  s_ee6c502bd7390c::t_bdc7153fc9ac72 1-115
+src/components/SearchView.vue
+  s_ee6c502bd7390c::t_91cf430056941f 1-70
+src/components/StatusMenu.vue
+  s_ee6c502bd7390c::t_44bf1b20a09fb7 1-60
+src/components/TimeTrackingModal.vue
+  s_ee6c502bd7390c::t_1d618d7f1655f1 1-99
+src/fields.js
+  s_ee6c502bd7390c::t_2d12b640c843ff 1-258
+src/fields.test.js
+  s_ee6c502bd7390c::t_e30bf0743495d6 1-220
+src/jira.js
+  s_ee6c502bd7390c::t_f77c613f06e75e 1-367
+src/links.js
+  s_ee6c502bd7390c::t_70c1e03b56fca5 1-57
+src/links.test.js
+  s_ee6c502bd7390c::t_c6c1a344e249f3 1-53
+src/style.css
+  s_ee6c502bd7390c::t_17d3f3b2a849ed 1-793
+src/tabs.js
+  s_ee6c502bd7390c::t_fcdbe4de56c85b 1-107
+.claude/skills/daily-review/SKILL.md
+  s_ee6c502bd7390c::t_282dbd05d91c32 1-135
+src-tauri/build.rs
+  s_ee6c502bd7390c::t_908de7747b7c2f 1-3
+src-tauri/src/main.rs
+  s_ee6c502bd7390c::t_71e3fea7f788ab 1-306
+src/main.js
+  s_ee6c502bd7390c::t_e8495871c850df 1-5
+src/resize.js
+  s_ee6c502bd7390c::t_3ac1aa40007932 1-37
+vite.config.js
+  s_ee6c502bd7390c::t_26aff2bc95a783 1-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "5efcd807f4643ad57f828b37ab5bbde2ec5935c6",
+  "prompts": {},
+  "sessions": {
+    "s_ee6c502bd7390c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9efe3d3b-5e3d-4362-9878-5ef2f7db905e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Muhammad Naufal Mukhbit <209459441+gdncomm-muhammad-mukhbit@users.noreply.github.com>"
+    }
+  }
+}
