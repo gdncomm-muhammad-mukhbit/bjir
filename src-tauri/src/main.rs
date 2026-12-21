@@ -1,11 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{fs, io::Write, os::unix::fs::OpenOptionsExt, path::PathBuf, process::Command, sync::Mutex};
-use tauri::{
-  http,
-  menu::{Menu, PredefinedMenuItem, Submenu},
-  AppHandle, Manager, RunEvent, State, WindowEvent,
-};
+use std::{process::Command, sync::Mutex};
+use tauri::{http, AppHandle, Manager, State};
 use tauri_plugin_deep_link::DeepLinkExt;
 
 const BASE: &str = "https://gdncomm.atlassian.net";
@@ -20,17 +16,21 @@ struct AppState {
   creds: Mutex<Option<Creds>>,
 }
 
-// Email and token in one file that only the user's account can read (0600).
+// Mac: email and token in one file that only the user's account can read (0600).
 // Keychain would be safer, but unsigned builds trigger its password prompt after every rebuild.
-fn creds_file(app: &AppHandle) -> PathBuf {
+#[cfg(not(windows))]
+fn creds_file(app: &AppHandle) -> std::path::PathBuf {
   app.path().app_config_dir().expect("no config dir").join("credentials.json")
 }
 
+#[cfg(not(windows))]
 fn load_creds(app: &AppHandle) -> Option<Creds> {
-  serde_json::from_str(&fs::read_to_string(creds_file(app)).ok()?).ok()
+  serde_json::from_str(&std::fs::read_to_string(creds_file(app)).ok()?).ok()
 }
 
+#[cfg(not(windows))]
 fn save_creds(app: &AppHandle, creds: &Creds) -> Result<(), String> {
+  use std::{fs, io::Write, os::unix::fs::OpenOptionsExt};
   let file = creds_file(app);
   fs::create_dir_all(file.parent().unwrap()).map_err(|e| e.to_string())?;
   let _ = fs::remove_file(&file); // so the mode below applies even if an older file exists
@@ -40,6 +40,24 @@ fn save_creds(app: &AppHandle, creds: &Creds) -> Result<(), String> {
     .mode(0o600)
     .open(&file)
     .and_then(|mut f| f.write_all(serde_json::to_string(creds).unwrap().as_bytes()))
+    .map_err(|e| e.to_string())
+}
+
+// Windows: in Credential Manager, which has no prompt problem with unsigned builds.
+#[cfg(windows)]
+fn cred_entry() -> keyring::Result<keyring::Entry> {
+  keyring::Entry::new("bjir", "jira")
+}
+
+#[cfg(windows)]
+fn load_creds(_app: &AppHandle) -> Option<Creds> {
+  serde_json::from_str(&cred_entry().ok()?.get_password().ok()?).ok()
+}
+
+#[cfg(windows)]
+fn save_creds(_app: &AppHandle, creds: &Creds) -> Result<(), String> {
+  cred_entry()
+    .and_then(|e| e.set_password(&serde_json::to_string(creds).unwrap()))
     .map_err(|e| e.to_string())
 }
 
@@ -153,7 +171,8 @@ async fn login(
   let creds = Creds { email: email.trim().into(), token: token.trim().into() };
   let me = call(&state.client, &creds, reqwest::Method::GET, "/rest/api/3/myself", None).await?;
   save_creds(&app, &creds)?;
-  let _ = fs::remove_file(creds_file(&app).with_file_name("email")); // left by the Keychain version
+  #[cfg(not(windows))]
+  let _ = std::fs::remove_file(creds_file(&app).with_file_name("email")); // left by the Keychain version
   *state.creds.lock().unwrap() = Some(creds);
   Ok(me)
 }
@@ -164,13 +183,32 @@ fn open_external(url: String, in_chrome: bool) -> Result<(), String> {
   if !(url.starts_with("https://") || url.starts_with("http://") || url.starts_with("mailto:")) {
     return Err(format!("blocked url: {url}"));
   }
+  open_url(&url, in_chrome).map_err(|e| e.to_string())?;
+  Ok(())
+}
+
+// ponytail: Chrome is hardcoded, make it a setting if another browser is ever needed
+#[cfg(not(windows))]
+fn open_url(url: &str, in_chrome: bool) -> std::io::Result<std::process::Child> {
   let mut cmd = Command::new("open");
   if in_chrome {
-    // ponytail: Chrome is hardcoded, make it a setting if another browser is ever needed
     cmd.args(["-a", "Google Chrome"]);
   }
-  cmd.arg(&url).spawn().map_err(|e| e.to_string())?;
-  Ok(())
+  cmd.arg(url).spawn()
+}
+
+// Windows: Chrome from where its installer puts it, else the default browser. Neither goes
+// through cmd.exe, so a URL's & and ^ need no escaping.
+#[cfg(windows)]
+fn open_url(url: &str, in_chrome: bool) -> std::io::Result<std::process::Child> {
+  let chrome = ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"].iter().find_map(|var| {
+    let p = std::path::PathBuf::from(std::env::var_os(var)?).join(r"Google\Chrome\Application\chrome.exe");
+    p.exists().then_some(p)
+  });
+  match chrome.filter(|_| in_chrome) {
+    Some(exe) => Command::new(exe).arg(url).spawn(),
+    None => Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn(),
+  }
 }
 
 // Serves jira://localhost/<path> from Jira with the user's login, so images and
@@ -231,51 +269,62 @@ fn show_main(app: &AppHandle) {
   }
 }
 
+// The Mac's app menu. Windows gets none: it would show as a menu bar inside the window.
+#[cfg(target_os = "macos")]
+fn mac_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+  use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
+  let sep = || PredefinedMenuItem::separator(app);
+  // No "Close Window" item: ⌘W is left to the page, where it closes a tab.
+  let app_menu = Submenu::with_items(
+    app,
+    "bjir",
+    true,
+    &[
+      &PredefinedMenuItem::about(app, None, None)?,
+      &sep()?,
+      &PredefinedMenuItem::hide(app, None)?,
+      &PredefinedMenuItem::hide_others(app, None)?,
+      &sep()?,
+      &PredefinedMenuItem::quit(app, None)?,
+    ],
+  )?;
+  let edit = Submenu::with_items(
+    app,
+    "Edit",
+    true,
+    &[
+      &PredefinedMenuItem::undo(app, None)?,
+      &PredefinedMenuItem::redo(app, None)?,
+      &sep()?,
+      &PredefinedMenuItem::cut(app, None)?,
+      &PredefinedMenuItem::copy(app, None)?,
+      &PredefinedMenuItem::paste(app, None)?,
+      &PredefinedMenuItem::select_all(app, None)?,
+    ],
+  )?;
+  let window = Submenu::with_items(
+    app,
+    "Window",
+    true,
+    &[
+      &PredefinedMenuItem::minimize(app, None)?,
+      &PredefinedMenuItem::fullscreen(app, None)?,
+    ],
+  )?;
+  Menu::with_items(app, &[&app_menu, &edit, &window])
+}
+
 fn main() {
-  let app = tauri::Builder::default()
+  let builder = tauri::Builder::default();
+  // Windows starts a new copy for every bjir:// link and every launch: hand them to the running
+  // one (its deep-link handler gets the link) and show its window.
+  #[cfg(windows)]
+  let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| show_main(app)));
+  #[cfg(target_os = "macos")]
+  let builder = builder.menu(mac_menu);
+  let app = builder
     .plugin(tauri_plugin_deep_link::init())
     .plugin(tauri::plugin::Builder::<tauri::Wry>::new("stay-in-app").on_navigation(|_, url| app_page(url)).build())
-    .menu(|app| {
-      let sep = || PredefinedMenuItem::separator(app);
-      // No "Close Window" item: ⌘W is left to the page, where it closes a tab.
-      let app_menu = Submenu::with_items(
-        app,
-        "bjir",
-        true,
-        &[
-          &PredefinedMenuItem::about(app, None, None)?,
-          &sep()?,
-          &PredefinedMenuItem::hide(app, None)?,
-          &PredefinedMenuItem::hide_others(app, None)?,
-          &sep()?,
-          &PredefinedMenuItem::quit(app, None)?,
-        ],
-      )?;
-      let edit = Submenu::with_items(
-        app,
-        "Edit",
-        true,
-        &[
-          &PredefinedMenuItem::undo(app, None)?,
-          &PredefinedMenuItem::redo(app, None)?,
-          &sep()?,
-          &PredefinedMenuItem::cut(app, None)?,
-          &PredefinedMenuItem::copy(app, None)?,
-          &PredefinedMenuItem::paste(app, None)?,
-          &PredefinedMenuItem::select_all(app, None)?,
-        ],
-      )?;
-      let window = Submenu::with_items(
-        app,
-        "Window",
-        true,
-        &[
-          &PredefinedMenuItem::minimize(app, None)?,
-          &PredefinedMenuItem::fullscreen(app, None)?,
-        ],
-      )?;
-      Menu::with_items(app, &[&app_menu, &edit, &window])
-    })
     .register_asynchronous_uri_scheme_protocol("jira", |ctx, request, responder| {
       let app = ctx.app_handle().clone();
       let path = request.uri().path_and_query().map(|p| p.as_str().to_string());
@@ -296,20 +345,23 @@ fn main() {
       app.deep_link().on_open_url(move |_| show_main(&h));
       Ok(())
     })
-    // Closing the window only hides it, so links open instantly instead of cold-starting.
-    .on_window_event(|window, event| {
-      if let WindowEvent::CloseRequested { api, .. } = event {
+    // Mac: closing the window only hides it, so links open instantly instead of cold-starting;
+    // the Dock icon brings it back. Windows has no Dock, so there closing quits.
+    .on_window_event(|_window, _event| {
+      #[cfg(target_os = "macos")]
+      if let tauri::WindowEvent::CloseRequested { api, .. } = _event {
         api.prevent_close();
-        let _ = window.hide();
+        let _ = _window.hide();
       }
     })
     .invoke_handler(tauri::generate_handler![jira, auth_email, login, open_external])
     .build(tauri::generate_context!())
     .expect("error while building app");
 
-  app.run(|app, event| {
-    if let RunEvent::Reopen { .. } = event {
-      show_main(app);
+  app.run(|_app, _event| {
+    #[cfg(target_os = "macos")]
+    if let tauri::RunEvent::Reopen { .. } = _event {
+      show_main(_app);
     }
   });
 }

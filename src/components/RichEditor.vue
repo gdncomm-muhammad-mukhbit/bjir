@@ -2,6 +2,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { LINKABLE, cleanPaste, esc, toAdf } from '../adf.js'
 import Icon from './Icon.vue'
+import { keyLabel, mod } from '../links.js'
 
 // Jira-style rich text box: a toolbar over an editable area. Pasted rich text keeps its
 // formatting, cut down by cleanPaste to what Jira's document format (ADF) can hold.
@@ -85,10 +86,10 @@ function onPaste(e) {
 
 function onKey(e) {
   const k = e.key.toLowerCase()
-  if (e.metaKey && k === 'enter') return e.preventDefault(), emit('submit')
+  if (mod(e) && k === 'enter') return e.preventDefault(), emit('submit')
   if (k === 'escape') return emit('cancel')
   if (k === 'tab' && around('LI')) return e.preventDefault(), exec(e.shiftKey ? 'outdent' : 'indent')
-  const mark = e.metaKey && !e.shiftKey && !e.altKey && { b: 'bold', i: 'italic', u: 'underline' }[k]
+  const mark = mod(e) && !e.shiftKey && !e.altKey && { b: 'bold', i: 'italic', u: 'underline' }[k]
   if (mark) e.preventDefault(), exec(mark)
 }
 
@@ -122,9 +123,9 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', onSelectio
 defineExpose({ adf: () => toAdf(area.value), clear, load, focus: () => area.value.focus(), mention, empty })
 
 const TOOLS = [
-  { id: 'bold', title: 'Bold (⌘B)', label: 'B', run: () => exec('bold') },
-  { id: 'italic', title: 'Italic (⌘I)', label: 'I', run: () => exec('italic') },
-  { id: 'underline', title: 'Underline (⌘U)', label: 'U', run: () => exec('underline') },
+  { id: 'bold', title: keyLabel('Bold (⌘B)'), label: 'B', run: () => exec('bold') },
+  { id: 'italic', title: keyLabel('Italic (⌘I)'), label: 'I', run: () => exec('italic') },
+  { id: 'underline', title: keyLabel('Underline (⌘U)'), label: 'U', run: () => exec('underline') },
   { id: 'strike', title: 'Strikethrough', label: 'S', run: () => exec('strikeThrough') },
   { id: 'code', title: 'Code', icon: 'code', run: toggleCode },
   { sep: true },

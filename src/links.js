@@ -1,6 +1,13 @@
 import { jqlString } from './fields.js'
 
 export const BASE = 'https://gdncomm.atlassian.net'
+
+// Windows: Ctrl stands in for ⌘, and the app's jira:// scheme is served as http://jira.localhost.
+export const isWin = typeof navigator !== 'undefined' && /Windows/.test(navigator.userAgent)
+export const mod = (e) => (isWin ? e.ctrlKey : e.metaKey)
+// A shortcut label written the Mac way ('⌘K', '⌘↩'), as it reads on this computer.
+export const keyLabel = (s, win = isWin) => (win ? s.replace(/⌘/g, 'Ctrl+').replace(/↩/g, 'Enter') : s)
+const ASSET = isWin ? 'http://jira.localhost' : 'jira://localhost'
 export const DEFAULT_JQL = 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC'
 
 const KEY = /^[A-Z][A-Z0-9_]+-\d+$/
@@ -51,7 +58,7 @@ export const issueUrl = (key) => `${BASE}/browse/${key}`
 // app's jira:// scheme, which adds the token in Rust.
 export function assetUrl(src) {
   if (!src) return src
-  if (src.startsWith(BASE + '/')) return 'jira://localhost' + src.slice(BASE.length)
-  if (src.startsWith('/') && !src.startsWith('//')) return 'jira://localhost' + src
+  if (src.startsWith(BASE + '/')) return ASSET + src.slice(BASE.length)
+  if (src.startsWith('/') && !src.startsWith('//')) return ASSET + src
   return src
 }

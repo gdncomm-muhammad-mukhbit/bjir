@@ -1,0 +1,35 @@
+# Builds the Windows installer when a version tag (v0.2.0) is pushed, and attaches it to a
+# GitHub Release for that tag. Teammates download bjir_<version>_x64-setup.exe from there.
+# Actions are pinned to exact commits (version in the comment), so a moved tag can't change
+# what runs with this repo's write token.
+name: Windows build
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: bjir ${{ github.ref_name }}
+          releaseBody: Windows installer below. Mac users build with install.sh (see the README).
+          releaseDraft: false

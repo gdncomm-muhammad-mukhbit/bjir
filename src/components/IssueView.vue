@@ -6,7 +6,7 @@ import {
 } from '../jira.js'
 import { editKind, formatDuration, shortDate, threadComments, ttPercent } from '../fields.js'
 import { fromAdf, isEmptyAdf } from '../adf.js'
-import { assetUrl, issueUrl } from '../links.js'
+import { assetUrl, issueUrl, keyLabel } from '../links.js'
 import FieldEditor from './FieldEditor.vue'
 import TimeTrackingModal from './TimeTrackingModal.vue'
 import Icon from './Icon.vue'
@@ -325,7 +325,7 @@ const commentUrl = (c) => `${issueUrl(props.issueKey)}?focusedCommentId=${c.id}`
         </div>
         <p v-if="textError && editText !== 'title'" class="error desc-error">{{ textError }}</p>
         <div v-if="editText === 'desc'" class="composer">
-          <RichEditor ref="descEditor" class="desc-editor" placeholder="Add a description… ⌘↩ to save"
+          <RichEditor ref="descEditor" class="desc-editor" :placeholder="keyLabel('Add a description… ⌘↩ to save')"
             @submit="saveText" @cancel="editText = null" />
           <div class="editor-btns">
             <button class="primary" :disabled="busy" @click="saveText">Save</button>
@@ -385,7 +385,7 @@ const commentUrl = (c) => `${issueUrl(props.issueKey)}?focusedCommentId=${c.id}`
       <section>
         <h3>Comments ({{ rawComments.length }})</h3>
         <div class="composer">
-          <RichEditor ref="composer" placeholder="Add a comment… ⌘↩ to send" @submit="sendComment(composer)" />
+          <RichEditor ref="composer" :placeholder="keyLabel('Add a comment… ⌘↩ to send')" @submit="sendComment(composer)" />
           <button class="primary" :disabled="busy || composer?.empty !== false" @click="sendComment(composer)">Comment</button>
           <p v-if="commentError.text && commentError.at == null" class="error">{{ commentError.text }}</p>
         </div>
@@ -405,7 +405,7 @@ const commentUrl = (c) => `${issueUrl(props.issueKey)}?focusedCommentId=${c.id}`
             </div>
           </div>
           <div v-if="replyTo?.id === t.id" class="composer reply">
-            <RichEditor :ref="(el) => (replyEditor = el)" :placeholder="`Reply to ${replyTo.user?.displayName || 'this thread'}… ⌘↩ to send`"
+            <RichEditor :ref="(el) => (replyEditor = el)" :placeholder="keyLabel(`Reply to ${replyTo.user?.displayName || 'this thread'}… ⌘↩ to send`)"
               @submit="sendComment(replyEditor, t.id)" @cancel="replyTo = null" />
             <div class="editor-btns">
               <button class="primary" :disabled="busy || replyEditor?.empty !== false"

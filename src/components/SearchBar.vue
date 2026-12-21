@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { quickSearch, statusClass } from '../jira.js'
-import { assetUrl, parseInput } from '../links.js'
+import { assetUrl, keyLabel, mod, parseInput } from '../links.js'
 import Icon from './Icon.vue'
 
 // The toolbar's search box, like Jira's: recent issues when empty, matching issues while typing.
@@ -58,7 +58,7 @@ function move(d) {
 
 function open(r, e) {
   if (!r) return
-  emit('open', r, e.metaKey)
+  emit('open', r, mod(e))
   text.value = ''
   input.value.blur()
 }
@@ -84,7 +84,7 @@ defineExpose({ focus: () => input.value.focus() })
   </Teleport>
   <div class="search-bar" :class="{ focused }">
     <div class="search-clip">
-      <input ref="input" v-model="text" placeholder="Search (⌘K)" spellcheck="false"
+      <input ref="input" v-model="text" :placeholder="`Search (${keyLabel('⌘K')})`" spellcheck="false"
         @focus="focused = true; input.select(); suggest()"
         @mousedown="!focused && ($event.preventDefault(), input.focus())" @blur="onBlur" @input="suggest"
         @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)"

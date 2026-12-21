@@ -103,6 +103,7 @@ button:disabled { opacity: 0.5; cursor: default; }
   -webkit-user-select: none;
 }
 .side-head { height: 38px; } /* window buttons */
+.win .side-head { height: 12px; } /* Windows: its buttons are in the toolbar */
 /* Name and subtitle sit below the window buttons: two lines don't fit beside them. */
 .brand { padding: 0 16px 10px; }
 .app-name { font-weight: 800; font-size: 26px; line-height: 1.1; letter-spacing: -0.5px; }
@@ -157,15 +158,23 @@ body.dragging-tab .tab { cursor: grabbing; }
   border-bottom: 1px solid var(--line);
 }
 .toolbar > button { background: none; padding: 5px 8px; }
+/* Windows' minimize, maximize and close, drawn like Windows 11's: flat, full toolbar height. */
+.win-ctls { display: flex; align-self: stretch; }
+.win-ctls button { width: 46px; border-radius: 0; background: none; color: var(--fg); display: grid; place-items: center; }
+.win-ctls button:hover { background: var(--bg-2); }
+.win-ctls .win-close:hover { background: #c42b1c; color: #fff; }
 /* Search bar (SearchBar.vue), with its suggestions under it: a quarter of the toolbar next to the
    theme switch, widening to the whole free space while it has focus. */
 .toolbar-space { flex: 1 1 0; align-self: stretch; }
 /* The box always has its full width; when narrow it's slid right (a transform, which the GPU
    moves without new layout) and cut off by .search-clip, whose rounded right end stands in for the
    box's. The slide is the full width less a quarter of the toolbar (at least 180px left showing):
-   the toolbar is the box plus 124px. ponytail: 44px is the theme button and the padding at its
-   right, 80px the back and reload buttons at the left; change them with the buttons. */
-.search-bar { position: absolute; left: 80px; right: 44px; pointer-events: none; }
+   the toolbar is the box plus 80px and --tb-right. ponytail: 80px is the back and reload buttons
+   at the left, --tb-right what sits at the right (theme button, on Windows also the window
+   buttons); change them with the buttons. */
+.toolbar { --tb-right: 44px; }
+.win .toolbar { --tb-right: 178px; padding-right: 0; }
+.search-bar { position: absolute; left: 80px; right: var(--tb-right); pointer-events: none; }
 .search-bar.focused { z-index: 31; }
 .search-clip { position: relative; overflow: hidden; border-radius: 16px; }
 /* The box's right end, focus border included: the input's own is slid out of sight while narrow
@@ -183,7 +192,7 @@ body.dragging-tab .tab { cursor: grabbing; }
 .search-bar input, .search-bar .qs-list { pointer-events: auto; }
 .search-dim { position: fixed; inset: 0; z-index: 30; }
 .search-bar input {
-  transform: translateX(min(calc(75% - 31px), calc(100% - 180px)));
+  transform: translateX(min(calc(75% - (80px + var(--tb-right)) / 4), calc(100% - 180px)));
   transition: transform 0.35s cubic-bezier(0.2, 0, 0, 1);
   width: 100%;
   font: inherit;

@@ -2,8 +2,9 @@
 import { computed, nextTick, onMounted, ref, watchEffect } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { auth, openExternal } from './jira.js'
-import { DEFAULT_JQL, assetUrl, issueKeyFromUrl } from './links.js'
+import { DEFAULT_JQL, assetUrl, isWin, issueKeyFromUrl, keyLabel, mod } from './links.js'
 import {
   state, routeOf, activeTab, openTab, navigate, go, closeTab, reopenTab, activateIndex, cycle, moveTab,
 } from './tabs.js'
@@ -170,7 +171,7 @@ function onLinkClick(e) {
   if (href.startsWith('#')) return
   e.preventDefault()
   const key = issueKeyFromUrl(a.href)
-  const background = e.metaKey || e.type === 'auxclick'
+  const background = mod(e) || e.type === 'auxclick'
   // target="_blank" (the issue breadcrumbs) opens a new tab, like Jira's.
   if (key && a.target === '_blank' && !background) openTab({ view: 'issue', key })
   else if (key) openIssue(key, background)
@@ -184,7 +185,8 @@ function onKey(e) {
     if (drawerOf(current.value)) return (current.value.drawer = null)
   }
   if (e.ctrlKey && k === 'tab') return e.preventDefault(), cycle(e.shiftKey ? -1 : 1)
-  if (!e.metaKey) return
+  if (isWin && e.altKey && k === 'arrowleft') return e.preventDefault(), goBack()
+  if (!mod(e)) return
   const shortcuts = {
     t: () => (e.shiftKey ? reopenTab() : newTab()),
     w: () => closeTab(state.active),
@@ -234,11 +236,11 @@ onMounted(async () => {
         <div class="app-sub" data-tauri-drag-region>bukan Jira</div>
       </div>
       <div class="side-actions">
-      <button class="primary create-btn" title="Create (⌘N)" @click="openCreate">
+      <button class="primary create-btn" :title="`Create (${keyLabel('⌘N')})`" @click="openCreate">
         <Icon name="plus" class="icon" />
         Create
       </button>
-      <button class="tab-new" title="New tab (⌘T)" @click="newTab">
+      <button class="tab-new" :title="`New tab (${keyLabel('⌘T')})`" @click="newTab">
         <Icon name="plus" class="icon" />
         New tab
       </button>
@@ -279,19 +281,25 @@ onMounted(async () => {
           </svg>
           <span v-else class="icon" />
           <span class="tab-title">{{ tabTitle(tab) }}</span>
-          <button v-if="!tab.main" class="tab-close" title="Close tab (⌘W)" @click.stop="closeTab(tab.id)"><Icon name="close" :size="12" /></button>
+          <button v-if="!tab.main" class="tab-close" :title="`Close tab (${keyLabel('⌘W')})`" @click.stop="closeTab(tab.id)"><Icon name="close" :size="12" /></button>
         </div>
       </TransitionGroup>
     </nav>
     <div class="main">
     <div class="toolbar" data-tauri-drag-region>
-      <button :disabled="current.pos === 0 && !drawerOf(current)" title="Back (⌘[)" @click="goBack"><Icon name="back" /></button>
-      <button title="Reload (⌘R)" @click="current.nonce++"><Icon name="reload" /></button>
+      <button :disabled="current.pos === 0 && !drawerOf(current)" :title="isWin ? 'Back (Alt+←)' : 'Back (⌘[)'" @click="goBack"><Icon name="back" /></button>
+      <button :title="`Reload (${keyLabel('⌘R')})`" @click="current.nonce++"><Icon name="reload" /></button>
       <span class="toolbar-space" data-tauri-drag-region />
       <SearchBar ref="searchBar" @open="openSearched" />
       <button :title="theme === 'dark' ? 'Light mode' : 'Dark mode'" @click="toggleTheme">
         <Icon :name="theme === 'dark' ? 'sun' : 'moon'" />
       </button>
+      <!-- Windows has no title bar here (title bar option B), so the window buttons sit at the end. -->
+      <div v-if="isWin" class="win-ctls">
+        <button title="Minimize" @click="getCurrentWindow().minimize()"><Icon name="minimize" /></button>
+        <button title="Maximize" @click="getCurrentWindow().toggleMaximize()"><Icon name="maximize" /></button>
+        <button class="win-close" title="Close" @click="getCurrentWindow().close()"><Icon name="close" /></button>
+      </div>
     </div>
     <div
       v-for="tab in state.tabs"

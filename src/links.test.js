@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { issueKeyFromUrl, parseInput, assetUrl } from './links.js'
+import { issueKeyFromUrl, parseInput, assetUrl, keyLabel } from './links.js'
 
 test('issueKeyFromUrl', () => {
   const B = 'https://gdncomm.atlassian.net'
@@ -50,4 +50,10 @@ test('assetUrl', () => {
   assert.equal(assetUrl('/images/icons/x.png'), 'jira://localhost/images/icons/x.png')
   assert.equal(assetUrl('https://avatar.example.com/a.png'), 'https://avatar.example.com/a.png')
   assert.equal(assetUrl('//cdn.example.com/a.png'), '//cdn.example.com/a.png')
+})
+
+test('keyLabel: Mac labels as they read on Windows', () => {
+  assert.equal(keyLabel('⌘K', false), '⌘K')
+  assert.equal(keyLabel('⌘K', true), 'Ctrl+K')
+  assert.equal(keyLabel('Add a comment… ⌘↩ to send', true), 'Add a comment… Ctrl+Enter to send')
 })

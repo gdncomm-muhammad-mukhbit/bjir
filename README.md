@@ -59,6 +59,28 @@ Other orgs' Jira keeps opening in Chrome.
    The extension doesn't run on Jira's own pages, so Jira in Chrome still works as usual. Hold `⌥`
    to open a link in Chrome.
 
+## Windows
+
+1. Download `bjir_<version>_x64-setup.exe` from the repo's
+   [Releases](https://github.com/gdncomm-muhammad-mukhbit/bjir/releases) and run it. The app isn't
+   signed, so Windows SmartScreen says "Windows protected your PC": click **More info**, then
+   **Run anyway**.
+2. Sign in the same way as on a Mac. The token is kept in Windows Credential Manager.
+3. Shortcuts use `Ctrl` where the Mac uses `⌘` (`Ctrl+K` search, `Ctrl+T` new tab…), and
+   `Alt+←` goes back.
+
+Differences from the Mac version:
+
+- bjir draws its own minimize, maximize and close buttons at the end of the toolbar; drag the
+  empty part of the toolbar to move the window.
+- Closing the window quits the app (there's no Dock to bring a hidden window back).
+- Links from other apps (Teams, Slack, Mail) aren't sent to bjir. The Chrome extension works the
+  same as on a Mac.
+
+**Releasing a new Windows build:** bump `version` in `src-tauri/tauri.conf.json`, commit, then
+push a matching tag (`git tag v0.2.0 && git push origin v0.2.0`). GitHub Actions
+(`.github/workflows/windows.yml`) builds the installer and attaches it to a Release for that tag.
+
 ## Layout
 
 ```

@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { createFields, createIssue, createTypes, getIssueAll, linkClone, recentProjects } from '../jira.js'
 import { cloneFields, createRows, nextPart, textareasAsAdf } from '../fields.js'
 import { fromAdf, isEmptyAdf } from '../adf.js'
-import { assetUrl } from '../links.js'
+import { assetUrl, keyLabel, mod } from '../links.js'
 import FieldEditor from './FieldEditor.vue'
 import Modal from './Modal.vue'
 import RichEditor from './RichEditor.vue'
@@ -178,7 +178,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <Modal :title="cloneOf ? `Clone ${cloneOf}` : 'Create'" class="create-form" @keydown.meta.enter.prevent="create" @close="emit('close')">
+  <Modal :title="cloneOf ? `Clone ${cloneOf}` : 'Create'" class="create-form" @keydown.enter="mod($event) && ($event.preventDefault(), create())" @close="emit('close')">
     <dl>
       <template v-for="row in top" :key="row.id">
         <dt>{{ row.name }} <span class="req">*</span></dt>
@@ -225,7 +225,7 @@ onMounted(async () => {
     </p>
     <p v-if="error" class="error">{{ error }}</p>
     <template #foot>
-      <button class="primary" :disabled="!canCreate" title="Create (⌘↩)" @click="create">
+      <button class="primary" :disabled="!canCreate" :title="`Create (${keyLabel('⌘↩')})`" @click="create">
         {{ busy ? (cloneOf ? 'Cloning…' : 'Creating…') : (cloneOf ? 'Clone' : 'Create') }}
       </button>
       <button class="ghost" @click="emit('close')">Cancel</button>
